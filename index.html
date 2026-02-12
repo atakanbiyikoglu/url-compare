@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Karşılaştırma Aracı (AI Destekli)</title>
+    <!-- XLSX kütüphanesi sadece önizleme için kalsın -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        #serverStatus {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .status-online {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-offline {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .upload-container {
+            border: 2px dashed #3498db;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 30px;
+            background-color: #ecf0f1;
+            transition: all 0.3s;
+        }
+
+        .upload-container:hover {
+            background-color: #e8f4f8;
+            border-color: #2980b9;
+        }
+
+        .fileInput {
+            display: none;
+        }
+
+        .custom-file-upload {
+            display: inline-block;
+            padding: 12px 24px;
+            cursor: pointer;
+            background-color: #3498db;
+            color: white;
+            border-radius: 4px;
+            transition: background-color 0.3s;
+            margin: 10px;
+        }
+
+        .custom-file-upload:hover {
+            background-color: #2980b9;
+        }
+
+        .result-container {
+            display: none;
+            margin-top: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #3498db;
+            color: white;
+            cursor: pointer;
+        }
+
+        th:hover {
+            background-color: #2980b9;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        tr:hover {
+            background-color: #e2e2e2;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+
+        .btn:hover {
+            background-color: #27ae60;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #3498db;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px auto;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .download-btn-container {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            margin: 0 5px;
+            background-color: #f2f2f2;
+            border-radius: 5px 5px 0 0;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            border-bottom: none;
+        }
+
+        .tab.active {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .column-select {
+            margin: 15px 0;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .column-select select {
+            padding: 8px;
+            margin: 0 10px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>SEO Odaklı Akıllı URL Eşleştirici</h1>
+
+        <!-- Server Status Indicator -->
+        <div id="serverStatus" class="status-offline">
+            Python Sunucusu Aranıyor...
+        </div>
+
+        <div class="download-btn-container">
+            <button class="btn" id="downloadBtn" style="display: none;">Sonuçları Excel Olarak İndir</button>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" data-tab="single-file">Tek Dosya</div>
+            <div class="tab" data-tab="two-files">İki Dosya</div>
+        </div>
+
+        <div class="tab-content active" id="single-file-content">
+            <div class="upload-container" id="dropAreaSingle">
+                <label for="fileInputSingle" class="custom-file-upload">
+                    Excel (.xlsx) veya CSV Dosyası Seç
+                </label>
+                <input type="file" id="fileInputSingle" class="fileInput" accept=".xlsx,.csv">
+                <p>veya dosyayı buraya sürükleyip bırakın</p>
+            </div>
+
+            <div class="column-select" id="columnSelectSingle" style="display: none;">
+                <p>Lütfen doğru ve hatalı URL'lerin bulunduğu sütunları seçin:</p>
+                <div>
+                    <label for="correctColumnSelect">Doğru URL Sütunu:</label>
+                    <select id="correctColumnSelect"></select>
+
+                    <label for="incorrectColumnSelect">Hatalı URL Sütunu:</label>
+                    <select id="incorrectColumnSelect"></select>
+
+                    <button class="btn" id="confirmColumnBtn">Onayla</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="two-files-content">
+            <div class="upload-container">
+                <div style="margin-bottom: 20px;">
+                    <label for="fileInputCorrect" class="custom-file-upload">
+                        Doğru URL'ler Dosyası
+                    </label>
+                    <input type="file" id="fileInputCorrect" class="fileInput" accept=".xlsx,.csv">
+                </div>
+
+                <div>
+                    <label for="fileInputIncorrect" class="custom-file-upload">
+                        Hatalı URL'ler Dosyası
+                    </label>
+                    <input type="file" id="fileInputIncorrect" class="fileInput" accept=".xlsx,.csv">
+                </div>
+            </div>
+
+            <div class="column-select" id="columnSelectTwo" style="display: none;">
+                <div style="margin-bottom: 15px;">
+                    <p>Doğru URL'ler dosyasından sütun seçin:</p>
+                    <select id="correctFileColumnSelect"></select>
+                </div>
+
+                <div>
+                    <p>Hatalı URL'ler dosyasından sütun seçin:</p>
+                    <select id="incorrectFileColumnSelect"></select>
+                </div>
+
+                <button class="btn" id="confirmTwoFilesBtn" style="margin-top: 15px;">Onayla</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loadingIndicator">
+            <div class="spinner"></div>
+            <p>Dosya işleniyor, lütfen bekleyin...</p>
+        </div>
+
+        <div class="result-container" id="resultContainer">
+            <h2>Eşleşme Sonuçları</h2>
+            <table id="resultTable">
+                <thead>
+                    <tr>
+                        <th>Hatalı URL</th>
+                        <th>Doğru URL</th>
+                        <th id="sortSimilarity">Benzerlik Oranı (%) ▼</th>
+                    </tr>
+                </thead>
+                <tbody id="resultBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // DOM elementleri
+            const fileInputSingle = document.getElementById('fileInputSingle');
+            const fileInputCorrect = document.getElementById('fileInputCorrect');
+            const fileInputIncorrect = document.getElementById('fileInputIncorrect');
+            const dropAreaSingle = document.getElementById('dropAreaSingle');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const resultContainer = document.getElementById('resultContainer');
+            const resultBody = document.getElementById('resultBody');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const columnSelectSingle = document.getElementById('columnSelectSingle');
+            const columnSelectTwo = document.getElementById('columnSelectTwo');
+            const correctColumnSelect = document.getElementById('correctColumnSelect');
+            const incorrectColumnSelect = document.getElementById('incorrectColumnSelect');
+            const correctFileColumnSelect = document.getElementById('correctFileColumnSelect');
+            const incorrectFileColumnSelect = document.getElementById('incorrectFileColumnSelect');
+            const confirmColumnBtn = document.getElementById('confirmColumnBtn');
+            const confirmTwoFilesBtn = document.getElementById('confirmTwoFilesBtn');
+            const sortSimilarity = document.getElementById('sortSimilarity');
+
+            // Veri değişkenleri
+            let workbookSingle = null;
+            let workbookCorrect = null;
+            let workbookIncorrect = null;
+            let headers = [];
+            let correctHeaders = [];
+            let incorrectHeaders = [];
+            let results = [];
+            let sortDirection = 'desc'; // Varsayılan olarak azalan sıralama
+
+            // Tab yönetimi
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Aktif tab'ı değiştir
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+
+                    // İlgili içeriği göster
+                    const tabId = tab.getAttribute('data-tab');
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    document.getElementById(`${tabId}-content`).classList.add('active');
+
+                    // Sıfırla
+                    resetUI();
+                });
+            });
+
+            // Sürükle-bırak olaylarını işle
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropAreaSingle.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropAreaSingle.addEventListener(eventName, highlight, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropAreaSingle.addEventListener(eventName, unhighlight, false);
+            });
+
+            function highlight() {
+                dropAreaSingle.style.backgroundColor = '#d6eaf8';
+                dropAreaSingle.style.borderColor = '#2980b9';
+            }
+
+            function unhighlight() {
+                dropAreaSingle.style.backgroundColor = '#ecf0f1';
+                dropAreaSingle.style.borderColor = '#3498db';
+            }
+
+            dropAreaSingle.addEventListener('drop', handleDrop, false);
+
+            function handleDrop(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+
+                if (files.length) {
+                    handleSingleFile(files[0]);
+                }
+            }
+
+            fileInputSingle.addEventListener('change', function () {
+                if (fileInputSingle.files.length) {
+                    handleSingleFile(fileInputSingle.files[0]);
+                }
+            });
+
+            fileInputCorrect.addEventListener('change', function () {
+                if (fileInputCorrect.files.length) {
+                    handleCorrectFile(fileInputCorrect.files[0]);
+                }
+                checkTwoFilesReady();
+            });
+
+            fileInputIncorrect.addEventListener('change', function () {
+                if (fileInputIncorrect.files.length) {
+                    handleIncorrectFile(fileInputIncorrect.files[0]);
+                }
+                checkTwoFilesReady();
+            });
+
+            // Tek dosya işleme
+            function handleSingleFile(file) {
+                loadingIndicator.style.display = 'block';
+                resultContainer.style.display = 'none';
+                downloadBtn.style.display = 'none';
+
+                const reader = new FileReader();
+
+                reader.onload = function (e) {
+                    const data = new Uint8Array(e.target.result);
+                    workbookSingle = XLSX.read(data, { type: 'array' });
+
+                    // İlk çalışma sayfasını al
+                    const worksheet = workbookSingle.Sheets[workbookSingle.SheetNames[0]];
+
+                    // Başlıkları elde et (Başlıklar olarak ilk satırı kullanacağız)
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (jsonData.length === 0) {
+                        alert('Dosya boş!');
+                        loadingIndicator.style.display = 'none';
+                        return;
+                    }
+
+                    // İlk satırı başlık olarak kullan
+                    headers = jsonData[0];
+
+                    // Başlık seçeneklerini oluştur
+                    populateColumnSelects(headers, correctColumnSelect, incorrectColumnSelect);
+
+                    loadingIndicator.style.display = 'none';
+                    columnSelectSingle.style.display = 'block';
+                };
+
+                reader.readAsArrayBuffer(file);
+            }
+
+            // İki dosya için işlevler
+            function handleCorrectFile(file) {
+                const reader = new FileReader();
+
+                reader.onload = function (e) {
+                    const data = new Uint8Array(e.target.result);
+                    workbookCorrect = XLSX.read(data, { type: 'array' });
+
+                    // İlk çalışma sayfasını al
+                    const worksheet = workbookCorrect.Sheets[workbookCorrect.SheetNames[0]];
+
+                    // Başlıkları elde et
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (jsonData.length === 0) {
+                        alert('Doğru URL dosyası boş!');
+                        return;
+                    }
+
+                    correctHeaders = jsonData[0];
+
+                    // Başlık seçeneklerini oluştur
+                    populateColumnSelects(correctHeaders, correctFileColumnSelect);
+                };
+
+                reader.readAsArrayBuffer(file);
+            }
+
+            function handleIncorrectFile(file) {
+                const reader = new FileReader();
+
+                reader.onload = function (e) {
+                    const data = new Uint8Array(e.target.result);
+                    workbookIncorrect = XLSX.read(data, { type: 'array' });
+
+                    // İlk çalışma sayfasını al
+                    const worksheet = workbookIncorrect.Sheets[workbookIncorrect.SheetNames[0]];
+
+                    // Başlıkları elde et
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                    if (jsonData.length === 0) {
+                        alert('Hatalı URL dosyası boş!');
+                        return;
+                    }
+
+                    incorrectHeaders = jsonData[0];
+
+                    // Başlık seçeneklerini oluştur
+                    populateColumnSelects(incorrectHeaders, incorrectFileColumnSelect);
+                };
+
+                reader.readAsArrayBuffer(file);
+            }
+
+            function checkTwoFilesReady() {
+                if (workbookCorrect && workbookIncorrect) {
+                    columnSelectTwo.style.display = 'block';
+                }
+            }
+
+            // Başlık seçeneklerini oluşturma
+            function populateColumnSelects(headers, ...selects) {
+                selects.forEach(select => {
+                    select.innerHTML = '';
+
+                    headers.forEach((header, index) => {
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = header || `Sütun ${index + 1}`;
+                        select.appendChild(option);
+                    });
+
+                    // İkinci sütun seçiliyse, hatalı URL sütunu olarak varsayılan olarak ayarla
+                    if (select === incorrectColumnSelect && headers.length > 1) {
+                        select.value = 1;
+                    }
+                });
+            }
+
+            // Sunucu kontrolü
+            checkServerStatus();
+            async function checkServerStatus() {
+                const statusEl = document.getElementById('serverStatus');
+                statusEl.style.display = 'block';
+                try {
+                    // Basit bir fetch ile kontrol edelim (405 dönse bile sunucu ayaktadır)
+                    await fetch('http://localhost:5000/analyze', { method: 'OPTIONS' });
+                    statusEl.textContent = 'Python Sunucusu Aktif (AI Modlu)';
+                    statusEl.className = 'status-online';
+                } catch (e) {
+                    statusEl.textContent = 'Python Sunucusu Kapalı - Lütfen sunucuyu başlatın!';
+                    statusEl.className = 'status-offline';
+                }
+            }
+
+            // Sütun seçimi onaylandığında tek dosyadan verileri işle
+            confirmColumnBtn.addEventListener('click', function () {
+                const correctColumnIndex = parseInt(correctColumnSelect.value);
+                const incorrectColumnIndex = parseInt(incorrectColumnSelect.value);
+
+                if (correctColumnIndex === incorrectColumnIndex) {
+                    alert('Doğru ve hatalı URL sütunları farklı olmalıdır!');
+                    return;
+                }
+
+                loadingIndicator.style.display = 'block';
+                columnSelectSingle.style.display = 'none';
+
+                // Sunucuya gönder
+                sendToServer(fileInputSingle.files[0], fileInputSingle.files[0], incorrectColumnIndex, correctColumnIndex);
+            });
+
+            // İki dosya için sütun seçimi onaylandığında verileri işle
+            confirmTwoFilesBtn.addEventListener('click', function () {
+                const correctColumnIndex = parseInt(correctFileColumnSelect.value);
+                const incorrectColumnIndex = parseInt(incorrectFileColumnSelect.value);
+
+                loadingIndicator.style.display = 'block';
+                columnSelectTwo.style.display = 'none';
+
+                // Sunucuya gönder
+                sendToServer(fileInputIncorrect.files[0], fileInputCorrect.files[0], incorrectColumnIndex, correctColumnIndex);
+            });
+
+            async function sendToServer(incorrectFile, correctFile, colIndexInv, colIndexCorr) {
+                const formData = new FormData();
+                formData.append('incorrectFile', incorrectFile);
+                formData.append('correctFile', correctFile);
+                formData.append('incorrectColumn', colIndexInv);
+                formData.append('correctColumn', colIndexCorr);
+
+                try {
+                    const response = await fetch('http://localhost:5000/analyze', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Sunucu hatası: ' + response.statusText);
+                    }
+
+                    const data = await response.json();
+
+                    if (data.error) {
+                        alert('Hata: ' + data.error);
+                        loadingIndicator.style.display = 'none';
+                        return;
+                    }
+
+                    results = data.results;
+                    sortResults('desc');
+                    displayResults();
+
+                    loadingIndicator.style.display = 'none';
+                    resultContainer.style.display = 'block';
+                    downloadBtn.style.display = 'block';
+
+                } catch (error) {
+                    console.error(error);
+                    alert('İşlem başarısız oldu: ' + error.message + '\nLütfen Python sunucusunun çalıştığından emin olun.');
+                    loadingIndicator.style.display = 'none';
+                }
+            }
+
+            // (Eski processSingleFileData ve processTwoFilesData fonksiyonları silindi)
+
+            function sortResults(direction) {
+                sortDirection = direction;
+
+                results.sort((a, b) => {
+                    if (direction === 'asc') {
+                        return a.similarity - b.similarity;
+                    } else {
+                        return b.similarity - a.similarity;
+                    }
+                });
+            }
+
+            function displayResults() {
+                // Tablo gövdesini temizle
+                resultBody.innerHTML = '';
+
+                // Sonuçları tabloya ekle
+                for (const result of results) {
+                    const row = document.createElement('tr');
+
+                    const incorrectCell = document.createElement('td');
+                    incorrectCell.textContent = result.incorrectURL;
+
+                    const correctCell = document.createElement('td');
+                    correctCell.textContent = result.correctURL;
+
+                    const similarityCell = document.createElement('td');
+                    similarityCell.textContent = result.similarity.toFixed(2) + '%';
+
+                    row.appendChild(incorrectCell);
+                    row.appendChild(correctCell);
+                    row.appendChild(similarityCell);
+
+                    resultBody.appendChild(row);
+                }
+
+                // Sıralama göstergesini güncelle
+                updateSortIndicator();
+            }
+
+            // Benzerlik sütun başlığına tıklandığında sıralama yap
+            sortSimilarity.addEventListener('click', function () {
+                // Sıralama yönünü değiştir
+                sortDirection = sortDirection === 'desc' ? 'asc' : 'desc';
+
+                // Sonuçları sırala
+                sortResults(sortDirection);
+
+                // Sonuçları göster
+                displayResults();
+            });
+
+            function updateSortIndicator() {
+                sortSimilarity.textContent = 'Benzerlik Oranı (%) ' + (sortDirection === 'desc' ? '▼' : '▲');
+            }
+
+            // Excel indirme işlevi
+            downloadBtn.addEventListener('click', function () {
+                // Tablo verilerini al
+                const rows = Array.from(resultBody.querySelectorAll('tr')).map(row => {
+                    const cells = Array.from(row.querySelectorAll('td')).map(cell => cell.textContent);
+                    return cells;
+                });
+
+                // Başlık satırını ekle
+                const headers = ['Hatalı URL', 'Doğru URL', 'Benzerlik Oranı (%)'];
+                rows.unshift(headers);
+
+                // Çalışma kitabı oluştur
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+
+                // Çalışma sayfasını çalışma kitabına ekle
+                XLSX.utils.book_append_sheet(wb, ws, 'URL Karşılaştırmaları');
+
+                // İndir
+                XLSX.writeFile(wb, 'URL_Karşılaştırma_Sonuçları.xlsx');
+            });
+
+            // UI'ı sıfırlama
+            function resetUI() {
+                columnSelectSingle.style.display = 'none';
+                columnSelectTwo.style.display = 'none';
+                resultContainer.style.display = 'none';
+                loadingIndicator.style.display = 'none';
+                downloadBtn.style.display = 'none';
+
+                workbookSingle = null;
+                workbookCorrect = null;
+                workbookIncorrect = null;
+
+                // Input değerlerini sıfırla
+                fileInputSingle.value = '';
+                fileInputCorrect.value = '';
+                fileInputIncorrect.value = '';
+            }
+        });
+    </script>
+</body>
+
+</html>
